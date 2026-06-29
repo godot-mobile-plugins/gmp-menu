@@ -10,6 +10,7 @@ var plugins_data: Dictionary = {}
 var gmp_window: GmpPluginWindow
 var local_json_version: String = "1.0"
 
+
 func _enter_tree():
 	# 1. Create the PopupMenu
 	gmp_menu = PopupMenu.new()
@@ -84,41 +85,42 @@ func _check_and_update_gmp_json():
 	var temp_path = "user://temp_gmp.json"
 	json_http.download_file = temp_path
 
-	json_http.request_completed.connect(func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
-		if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
-			var file = FileAccess.open(temp_path, FileAccess.READ)
-			if file:
-				var json = JSON.new()
-				if json.parse(file.get_as_text()) == OK:
-					var remote_data = json.get_data()
-					if typeof(remote_data) == TYPE_DICTIONARY and remote_data.has("version"):
-						var remote_ver = str(remote_data["version"])
-						file.close() # Always close before doing file-system operations
+	json_http.request_completed.connect(
+		func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
+			if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
+				var file = FileAccess.open(temp_path, FileAccess.READ)
+				if file:
+					var json = JSON.new()
+					if json.parse(file.get_as_text()) == OK:
+						var remote_data = json.get_data()
+						if typeof(remote_data) == TYPE_DICTIONARY and remote_data.has("version"):
+							var remote_ver = str(remote_data["version"])
+							file.close()  # Always close before doing file-system operations
 
-						# Compare remote version to local version
-						if GmpPluginWindow._compare_versions(remote_ver, local_json_version) > 0:
-							var target_path = "res://addons/GMPShared/menu/gmp.json"
+							# Compare remote version to local version
+							if GmpPluginWindow._compare_versions(remote_ver, local_json_version) > 0:
+								var target_path = "res://addons/GMPShared/menu/gmp.json"
 
-							# Replace at the file level
-							if FileAccess.file_exists(target_path):
-								DirAccess.remove_absolute(target_path)
+								# Replace at the file level
+								if FileAccess.file_exists(target_path):
+									DirAccess.remove_absolute(target_path)
 
-							var err = DirAccess.copy_absolute(temp_path, target_path)
+								var err = DirAccess.copy_absolute(temp_path, target_path)
 
-							if err == OK:
-								# Force the editor to acknowledge the replaced file
-								EditorInterface.get_resource_filesystem().scan()
+								if err == OK:
+									# Force the editor to acknowledge the replaced file
+									EditorInterface.get_resource_filesystem().scan()
 
-								# Re-populate UI layout with updated contents
-								_load_plugins_data()
-							else:
-								push_error("GMP Addon: Failed to copy updated gmp.json to res://")
+									# Re-populate UI layout with updated contents
+									_load_plugins_data()
+								else:
+									push_error("GMP Addon: Failed to copy updated gmp.json to res://")
 
-		# Clean up the temporary file and HTTP node
-		if FileAccess.file_exists(temp_path):
-			DirAccess.remove_absolute(temp_path)
+			# Clean up the temporary file and HTTP node
+			if FileAccess.file_exists(temp_path):
+				DirAccess.remove_absolute(temp_path)
 
-		json_http.queue_free()
+			json_http.queue_free()
 	)
 
 	json_http.request("https://raw.githubusercontent.com/godot-mobile-plugins/gmp-menu/refs/heads/main/src/gmp.json")
@@ -151,142 +153,151 @@ func _open_sub_window(plugin_data: GmpPluginData):
 	gmp_window.popup()
 
 	# Download Action
-	gmp_window.download_btn.pressed.connect(func():
-		var selected_version := gmp_window.get_selected_version()
-		var platform_str = gmp_window.get_selected_platform()
+	gmp_window.download_btn.pressed.connect(
+		func():
+			var selected_version := gmp_window.get_selected_version()
+			var platform_str = gmp_window.get_selected_platform()
 
-		var url = "%s/releases/download/v%s/%s-%s-v%s.zip" % [
-				plugin_data.get_repository(),
-				selected_version.get_version(),
-				plugin_data.get_directory(),
-				platform_str,
-				selected_version.get_version()
-		]
+			var url = (
+				"%s/releases/download/v%s/%s-%s-v%s.zip"
+				% [
+					plugin_data.get_repository(),
+					selected_version.get_version(),
+					plugin_data.get_directory(),
+					platform_str,
+					selected_version.get_version()
+				]
+			)
 
-		print("URL: %s" % url)
-		gmp_window.plugin_archive_request.download_file = "user://gmp_download.zip"
-		var err = gmp_window.plugin_archive_request.request(url)
+			print("URL: %s" % url)
+			gmp_window.plugin_archive_request.download_file = "user://gmp_download.zip"
+			var err = gmp_window.plugin_archive_request.request(url)
 
-		if err == OK:
-			gmp_window.download_btn.disabled = true
-			gmp_window.download_btn.text = "Downloading..."
-			gmp_window.progress_bar.value = 0
-			gmp_window.progress_bar.show()
-			gmp_window.install_btn.hide()
-			gmp_window.progress_timer.start()
-		else:
-			push_error("GMP Addon: Failed to start download request.")
+			if err == OK:
+				gmp_window.download_btn.disabled = true
+				gmp_window.download_btn.text = "Downloading..."
+				gmp_window.progress_bar.value = 0
+				gmp_window.progress_bar.show()
+				gmp_window.install_btn.hide()
+				gmp_window.progress_timer.start()
+			else:
+				push_error("GMP Addon: Failed to start download request.")
 	)
 
-	gmp_window.progress_timer.timeout.connect(func():
-		var body_size = gmp_window.plugin_archive_request.get_body_size()
-		var downloaded = gmp_window.plugin_archive_request.get_downloaded_bytes()
-		if body_size > 0:
-			gmp_window.progress_bar.max_value = body_size
-			gmp_window.progress_bar.value = downloaded
+	gmp_window.progress_timer.timeout.connect(
+		func():
+			var body_size = gmp_window.plugin_archive_request.get_body_size()
+			var downloaded = gmp_window.plugin_archive_request.get_downloaded_bytes()
+			if body_size > 0:
+				gmp_window.progress_bar.max_value = body_size
+				gmp_window.progress_bar.value = downloaded
 	)
 
-	gmp_window.plugin_archive_request.request_completed.connect(func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
-		gmp_window.progress_timer.stop()
-		if result == HTTPRequest.RESULT_SUCCESS and response_code in [200, 301, 302, 303]:
-			gmp_window.progress_bar.value = gmp_window.progress_bar.max_value
-			gmp_window.download_btn.text = "Download Complete"
-			gmp_window.install_btn.show()
-		else:
-			push_error("GMP Addon: Download failed with response code: " + str(response_code))
-			gmp_window.download_btn.text = "Download Failed"
-			gmp_window.download_btn.disabled = false
-			gmp_window.progress_bar.hide()
+	gmp_window.plugin_archive_request.request_completed.connect(
+		func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
+			gmp_window.progress_timer.stop()
+			if result == HTTPRequest.RESULT_SUCCESS and response_code in [200, 301, 302, 303]:
+				gmp_window.progress_bar.value = gmp_window.progress_bar.max_value
+				gmp_window.download_btn.text = "Download Complete"
+				gmp_window.install_btn.show()
+			else:
+				push_error("GMP Addon: Download failed with response code: " + str(response_code))
+				gmp_window.download_btn.text = "Download Failed"
+				gmp_window.download_btn.disabled = false
+				gmp_window.progress_bar.hide()
 	)
 
 	# Install Action
-	gmp_window.install_btn.pressed.connect(func():
-		gmp_window.install_btn.disabled = true
-		gmp_window.install_btn.text = "Installing..."
+	gmp_window.install_btn.pressed.connect(
+		func():
+			gmp_window.install_btn.disabled = true
+			gmp_window.install_btn.text = "Installing..."
 
-		var reader = ZIPReader.new()
-		var err = reader.open("user://gmp_download.zip")
-		if err == OK:
-			for file_path in reader.get_files():
-				# Ignore the root directory in the archive
-				var slash_idx = file_path.find("/")
-				if slash_idx == -1 or slash_idx == file_path.length() - 1:
-					continue 
+			var reader = ZIPReader.new()
+			var err = reader.open("user://gmp_download.zip")
+			if err == OK:
+				for file_path in reader.get_files():
+					# Ignore the root directory in the archive
+					var slash_idx = file_path.find("/")
+					if slash_idx == -1 or slash_idx == file_path.length() - 1:
+						continue
 
-				var stripped_path = file_path.substr(slash_idx + 1)
-				var target_path = "res://" + stripped_path
+					var stripped_path = file_path.substr(slash_idx + 1)
+					var target_path = "res://" + stripped_path
 
-				# Ensure directory architecture is built
-				if stripped_path.ends_with("/"):
-					DirAccess.make_dir_recursive_absolute(target_path)
-				else:
-					var base_dir = target_path.get_base_dir()
-					if not DirAccess.dir_exists_absolute(base_dir):
-						DirAccess.make_dir_recursive_absolute(base_dir)
+					# Ensure directory architecture is built
+					if stripped_path.ends_with("/"):
+						DirAccess.make_dir_recursive_absolute(target_path)
+					else:
+						var base_dir = target_path.get_base_dir()
+						if not DirAccess.dir_exists_absolute(base_dir):
+							DirAccess.make_dir_recursive_absolute(base_dir)
 
-					var content = reader.read_file(file_path)
-					var fa = FileAccess.open(target_path, FileAccess.WRITE)
-					if fa:
-						fa.store_buffer(content)
-						fa.close()
-			reader.close()
+						var content = reader.read_file(file_path)
+						var fa = FileAccess.open(target_path, FileAccess.WRITE)
+						if fa:
+							fa.store_buffer(content)
+							fa.close()
+				reader.close()
 
-			# Force Godot to scan the file system so new files appear immediately
-			EditorInterface.get_resource_filesystem().scan()
+				# Force Godot to scan the file system so new files appear immediately
+				EditorInterface.get_resource_filesystem().scan()
 
-			gmp_window.install_btn.text = "Install Complete!"
+				gmp_window.install_btn.text = "Install Complete!"
 
-			# Update UI to reflect the installation
-			var newly_installed_version := gmp_window.get_selected_version()
-			gmp_window.set_installed_version_label(newly_installed_version.get_version())
-			gmp_window.uninstall_btn.show()
-		else:
-			gmp_window.install_btn.text = "Extraction Failed"
-			push_error("GMP Addon: Failed to open downloaded zip archive.")
+				# Update UI to reflect the installation
+				var newly_installed_version := gmp_window.get_selected_version()
+				gmp_window.set_installed_version_label(newly_installed_version.get_version())
+				gmp_window.uninstall_btn.show()
+			else:
+				gmp_window.install_btn.text = "Extraction Failed"
+				push_error("GMP Addon: Failed to open downloaded zip archive.")
 	)
 
 	# Uninstall Action
-	gmp_window.uninstall_btn.pressed.connect(func():
-		gmp_window.uninstall_btn.disabled = true
-		gmp_window.uninstall_btn.text = "Uninstalling..."
+	gmp_window.uninstall_btn.pressed.connect(
+		func():
+			gmp_window.uninstall_btn.disabled = true
+			gmp_window.uninstall_btn.text = "Uninstalling..."
 
-		var plugin_dir = gmp_window.plugin_info.get_directory()
-		if not plugin_dir.is_empty():
-			# Remove addon dir
-			_remove_recursive("res://addons/" + plugin_dir)
+			var plugin_dir = gmp_window.plugin_info.get_directory()
+			if not plugin_dir.is_empty():
+				# Remove addon dir
+				_remove_recursive("res://addons/" + plugin_dir)
 
-			# Remove iOS directories and files matching plugin_dir*
-			var ios_path = "res://ios/plugins"
-			if DirAccess.dir_exists_absolute(ios_path):
-				var dir = DirAccess.open(ios_path)
-				if dir:
-					dir.list_dir_begin()
-					var file_name = dir.get_next()
-					while file_name != "":
-						if file_name != "." and file_name != ".." and file_name.begins_with(plugin_dir):
-							if dir.current_is_dir():
-								_remove_recursive(ios_path + "/" + file_name)
-							else:
-								DirAccess.remove_absolute(ios_path + "/" + file_name)
-						file_name = dir.get_next()
-					dir.list_dir_end()
+				# Remove iOS directories and files matching plugin_dir*
+				var ios_path = "res://ios/plugins"
+				if DirAccess.dir_exists_absolute(ios_path):
+					var dir = DirAccess.open(ios_path)
+					if dir:
+						dir.list_dir_begin()
+						var file_name = dir.get_next()
+						while file_name != "":
+							if file_name != "." and file_name != ".." and file_name.begins_with(plugin_dir):
+								if dir.current_is_dir():
+									_remove_recursive(ios_path + "/" + file_name)
+								else:
+									DirAccess.remove_absolute(ios_path + "/" + file_name)
+							file_name = dir.get_next()
+						dir.list_dir_end()
 
-			# Force Godot to scan the file system
-			EditorInterface.get_resource_filesystem().scan()
+				# Force Godot to scan the file system
+				EditorInterface.get_resource_filesystem().scan()
 
-			# Update UI
-			gmp_window.set_installed_version_label("None", Color(0.6, 0.6, 0.6))
-			gmp_window.uninstall_btn.hide()
-			gmp_window.uninstall_btn.text = "Uninstall"
-			gmp_window.uninstall_btn.disabled = false
+				# Update UI
+				gmp_window.set_installed_version_label("None", Color(0.6, 0.6, 0.6))
+				gmp_window.uninstall_btn.hide()
+				gmp_window.uninstall_btn.text = "Uninstall"
+				gmp_window.uninstall_btn.disabled = false
 
-			gmp_window.reset_download_ui()
+				gmp_window.reset_download_ui()
 	)
 
 	gmp_window.readme_request.request(plugin_data.get_readme_url())
 
 
 # --- Helper Methods ---
+
 
 static func _remove_recursive(path: String) -> void:
 	if DirAccess.dir_exists_absolute(path):
@@ -321,7 +332,8 @@ func _find_node_by_class(node: Node, class_name_str: String) -> Node:
 	return null
 
 
-class GmpPluginData extends RefCounted:
+class GmpPluginData:
+	extends RefCounted
 
 	const NAME_PROPERTY := &"name"
 	const DIRECTORY_PROPERTY := &"directory"
@@ -367,7 +379,8 @@ class GmpPluginData extends RefCounted:
 		return raw_repo_url + "/refs/heads/main/docs/README.md"
 
 
-class GmpPluginVersion extends RefCounted:
+class GmpPluginVersion:
+	extends RefCounted
 
 	const VERSION_PROPERTY := &"version"
 	const MIN_GODOT_PROPERTY := &"min_godot"
@@ -406,7 +419,8 @@ class GmpPluginVersion extends RefCounted:
 		return version_data.has(MULTI_PROPERTY) and version_data.get(MULTI_PROPERTY)
 
 
-class GmpPluginWindow extends Window:
+class GmpPluginWindow:
+	extends Window
 	const LINK_COLOR := Color.CORNFLOWER_BLUE
 
 	var plugin_info: GmpPluginData
@@ -450,7 +464,7 @@ class GmpPluginWindow extends Window:
 		var screen_size = DisplayServer.screen_get_size(screen_idx)
 		self.size = Vector2i(ceil(screen_size.x * 0.7), ceil(screen_size.y * 0.7))
 
-		self.transient = true # Keeps the window on top of the editor
+		self.transient = true  # Keeps the window on top of the editor
 		self.exclusive = false
 
 		# Center the window relative to the editor
@@ -554,13 +568,18 @@ class GmpPluginWindow extends Window:
 		# Fetch README Data
 		self.add_child(readme_request)
 
-		readme_request.request_completed.connect(func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
-			if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
-				readme_label.text = "[center][b][font_size=36]README.md[/font_size][/b][/center]\n" \
+		readme_request.request_completed.connect(
+			func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
+				if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
+					readme_label.text = (
+						"[center][b][font_size=36]README.md[/font_size][/b][/center]\n"
 						+ _markdown_to_bbcode(body.get_string_from_utf8())
-			else:
-				readme_label.text = "[color=red]Failed to load README. Ensure it exists at:[/color]\n" \
+					)
+				else:
+					readme_label.text = (
+						"[color=red]Failed to load README. Ensure it exists at:[/color]\n"
 						+ plugin_info.get_readme_url()
+					)
 		)
 
 		# --- RIGHT PANEL: CONTROLS ---
@@ -648,7 +667,6 @@ class GmpPluginWindow extends Window:
 		editor_version_hbox.add_child(editor_version_val)
 		editor_version_hbox.add_child(compatibility_val)
 		right_vbox.add_child(editor_version_hbox)
-
 
 		right_vbox.add_child(HSeparator.new())
 
@@ -798,69 +816,86 @@ class GmpPluginWindow extends Window:
 		# --- PLUGIN UPGRADE LOGIC ---
 		var menu_update_request = HTTPRequest.new()
 		self.add_child(menu_update_request)
-		menu_update_request.request_completed.connect(func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
-			if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
-				var prop_text = body.get_string_from_utf8()
-				var remote_version = _parse_property(prop_text, "pluginVersion")
+		menu_update_request.request_completed.connect(
+			func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
+				if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
+					var prop_text = body.get_string_from_utf8()
+					var remote_version = _parse_property(prop_text, "pluginVersion")
 
-				if not remote_version.is_empty() and _compare_versions(remote_version, gmp_menu_version) > 0:
-					var upgrade_btn = Button.new()
-					upgrade_btn.text = "Upgrade"
-					upgrade_btn.add_theme_color_override("font_color", Color.GREEN)
-					footer_hbox.add_child(upgrade_btn)
+					if not remote_version.is_empty() and _compare_versions(remote_version, gmp_menu_version) > 0:
+						var upgrade_btn = Button.new()
+						upgrade_btn.text = "Upgrade"
+						upgrade_btn.add_theme_color_override("font_color", Color.GREEN)
+						footer_hbox.add_child(upgrade_btn)
 
-					upgrade_btn.pressed.connect(func():
-						upgrade_btn.disabled = true
-						upgrade_btn.text = "Upgrading..."
+						upgrade_btn.pressed.connect(
+							func():
+								upgrade_btn.disabled = true
+								upgrade_btn.text = "Upgrading..."
 
-						var menu_download_request = HTTPRequest.new()
-						self.add_child(menu_download_request)
+								var menu_download_request = HTTPRequest.new()
+								self.add_child(menu_download_request)
 
-						var dl_url = "https://github.com/godot-mobile-plugins/gmp-menu/releases/download/v%s/GmpMenu-v%s.zip" % [remote_version, remote_version]
-						menu_download_request.download_file = "user://gmp_menu_upgrade.zip"
+								var dl_url = (
+									"https://github.com/godot-mobile-plugins/gmp-menu/releases/download/v%s/"
+									+ "GmpMenu-v%s.zip" % [remote_version, remote_version]
+								)
+								menu_download_request.download_file = "user://gmp_menu_upgrade.zip"
 
-						menu_download_request.request_completed.connect(func(dl_result: int, dl_code: int, dl_headers: PackedStringArray, dl_body: PackedByteArray):
-							if dl_result == HTTPRequest.RESULT_SUCCESS and dl_code in [200, 301, 302, 303]:
-								var reader = ZIPReader.new()
-								var zip_err = reader.open("user://gmp_menu_upgrade.zip")
-								if zip_err == OK:
-									for file_path in reader.get_files():
-										var slash_idx = file_path.find("/")
-										if slash_idx == -1 or slash_idx == file_path.length() - 1:
-											continue
+								menu_download_request.request_completed.connect(
+									func(
+										dl_result: int,
+										dl_code: int,
+										dl_headers: PackedStringArray,
+										dl_body: PackedByteArray
+									):
+										if dl_result == HTTPRequest.RESULT_SUCCESS and dl_code in [200, 301, 302, 303]:
+											var reader = ZIPReader.new()
+											var zip_err = reader.open("user://gmp_menu_upgrade.zip")
+											if zip_err == OK:
+												for file_path in reader.get_files():
+													var slash_idx = file_path.find("/")
+													if slash_idx == -1 or slash_idx == file_path.length() - 1:
+														continue
 
-										var stripped_path = file_path.substr(slash_idx + 1)
-										var target_path = "res://" + stripped_path
+													var stripped_path = file_path.substr(slash_idx + 1)
+													var target_path = "res://" + stripped_path
 
-										if stripped_path.ends_with("/"):
-											DirAccess.make_dir_recursive_absolute(target_path)
+													if stripped_path.ends_with("/"):
+														DirAccess.make_dir_recursive_absolute(target_path)
+													else:
+														var base_dir = target_path.get_base_dir()
+														if not DirAccess.dir_exists_absolute(base_dir):
+															DirAccess.make_dir_recursive_absolute(base_dir)
+
+														var content = reader.read_file(file_path)
+														var fa = FileAccess.open(target_path, FileAccess.WRITE)
+														if fa:
+															fa.store_buffer(content)
+															fa.close()
+												reader.close()
+												EditorInterface.get_resource_filesystem().scan()
+												upgrade_btn.text = "Restart Editor"
+											else:
+												upgrade_btn.text = "Extract Failed"
+												upgrade_btn.disabled = false
 										else:
-											var base_dir = target_path.get_base_dir()
-											if not DirAccess.dir_exists_absolute(base_dir):
-												DirAccess.make_dir_recursive_absolute(base_dir)
-
-											var content = reader.read_file(file_path)
-											var fa = FileAccess.open(target_path, FileAccess.WRITE)
-											if fa:
-												fa.store_buffer(content)
-												fa.close()
-									reader.close()
-									EditorInterface.get_resource_filesystem().scan()
-									upgrade_btn.text = "Restart Editor"
-								else:
-									upgrade_btn.text = "Extract Failed"
-									upgrade_btn.disabled = false
-							else:
-								upgrade_btn.text = "Download Failed"
-								upgrade_btn.disabled = false
-							menu_download_request.queue_free()
+											upgrade_btn.text = "Download Failed"
+											upgrade_btn.disabled = false
+										menu_download_request.queue_free()
+								)
+								menu_download_request.request(dl_url)
 						)
-						menu_download_request.request(dl_url)
-					)
-			menu_update_request.queue_free()
+				menu_update_request.queue_free()
 		)
-		ready.connect(func():
-			menu_update_request.request("https://raw.githubusercontent.com/godot-mobile-plugins/gmp-menu/refs/heads/main/config/plugin.properties")
+		ready.connect(
+			func():
+				menu_update_request.request(
+					(
+						"https://raw.githubusercontent.com/godot-mobile-plugins/gmp-menu/refs/heads/main/config/"
+						+ "plugin.properties"
+					)
+				)
 		)
 
 	func get_selected_version() -> GmpPluginVersion:
@@ -899,8 +934,10 @@ class GmpPluginWindow extends Window:
 			var p1 = parts1[i].to_int() if i < parts1.size() else 0
 			var p2 = parts2[i].to_int() if i < parts2.size() else 0
 
-			if p1 < p2: return -1
-			if p1 > p2: return 1
+			if p1 < p2:
+				return -1
+			if p1 > p2:
+				return 1
 
 		return 0
 
@@ -923,14 +960,14 @@ class GmpPluginWindow extends Window:
 		# 1. Clean up HTML layout constructs
 		bbcode = bbcode.replace("<br>", "\n")
 		bbcode = bbcode.replace("&nbsp;", " ")
-		bbcode = bbcode.replace("<div align=\"center\">", "[center]")
+		bbcode = bbcode.replace('<div align="center">', "[center]")
 		bbcode = bbcode.replace("</div>", "[/center]")
-		bbcode = bbcode.replace("<p align=\"center\">", "[center]")
+		bbcode = bbcode.replace('<p align="center">', "[center]")
 		bbcode = bbcode.replace("</p>", "[/center]")
 
 		# 2. Strip HTML anchors
 		var anchor_rx = RegEx.new()
-		anchor_rx.compile("<a name=\"[^\"]+\"></a>")
+		anchor_rx.compile('<a name="[^"]+"></a>')
 		bbcode = anchor_rx.sub(bbcode, "", true)
 
 		# 3. Simplify HTML images to avoid web texture load errors in Godot
@@ -940,7 +977,7 @@ class GmpPluginWindow extends Window:
 
 		# 4. Convert HTML links
 		var html_link_rx = RegEx.new()
-		html_link_rx.compile("<a[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>")
+		html_link_rx.compile('<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>')
 		bbcode = html_link_rx.sub(bbcode, "[url=$1]$2[/url]", true)
 
 		# 5. Simplify Markdown images to avoid web texture load errors
@@ -1003,9 +1040,9 @@ class GmpPluginWindow extends Window:
 			# Tables
 			if line.begins_with("|") and line.ends_with("|"):
 				if line.find("---") != -1:
-					continue # Skip the markdown table separator line
+					continue  # Skip the markdown table separator line
 
-				var cells = line.split("|", false) 
+				var cells = line.split("|", false)
 				if not in_table:
 					in_table = true
 					bbcode += "[table=" + str(cells.size()) + "]\n"
@@ -1036,10 +1073,24 @@ class GmpPluginWindow extends Window:
 		var consecutive_empty_count = 0
 
 		var structural_tags = [
-			"[table", "[/table]", "[cell]", "[/cell]",
-			"[code]", "[/code]", "[center]", "[/center]",
-			"[right]", "[/right]", "[fill]", "[/fill]",
-			"[indent]", "[/indent]", "[ul]", "[/ul]", "[ol]", "[/ol]"
+			"[table",
+			"[/table]",
+			"[cell]",
+			"[/cell]",
+			"[code]",
+			"[/code]",
+			"[center]",
+			"[/center]",
+			"[right]",
+			"[/right]",
+			"[fill]",
+			"[/fill]",
+			"[indent]",
+			"[/indent]",
+			"[ul]",
+			"[/ul]",
+			"[ol]",
+			"[/ol]"
 		]
 
 		for i in range(final_lines.size()):
