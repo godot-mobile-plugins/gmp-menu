@@ -1,0 +1,49 @@
+#
+# © 2026-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
+#
+# Publishes the plugin catalog whenever src/gmp.json changes on main. GMP Menu downloads it from
+# https://github.com/godot-mobile-plugins/gmp-menu/releases/download/catalog/gmp.json
+name: Publish Catalog
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - src/gmp.json
+      - script/build_catalog.py
+  workflow_dispatch:
+permissions:
+  contents: write  # required to create the catalog release and upload gmp.json
+concurrency:
+  group: publish-catalog
+  cancel-in-progress: false
+env:
+  RELEASE_TAG: catalog
+jobs:
+  publish:
+    name: Build & publish catalog
+    runs-on: ubuntu-latest
+    steps:
+      # -- Checkout ------------------------------------------------------------
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # -- Build catalog -------------------------------------------------------
+      # Validates src/gmp.json and adds the schema and a date-based version
+      - name: Build catalog
+        run: python3 script/build_catalog.py --output release/gmp.json
+
+      # -- Publish catalog -----------------------------------------------------
+      - name: Publish catalog
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |-
+          if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --title "Plugin catalog" \
+              --notes "The plugin catalog GMP Menu downloads. Updated automatically when src/gmp.json changes." \
+              --prerelease \
+              --latest=false
+          fi
+          gh release upload "$RELEASE_TAG" release/gmp.json --clobber
+          echo "Published $(python3 -c 'import json; print(json.load(open("release/gmp.json"))["version"])')"
