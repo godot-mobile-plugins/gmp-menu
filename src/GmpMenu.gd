@@ -5,10 +5,12 @@
 @tool
 extends EditorPlugin
 
+const GmpCatalog := preload("GmpCatalog.gd")
+
 var gmp_menu: PopupMenu
 var plugins_data: Dictionary = {}
 var gmp_window: GmpPluginWindow
-var local_json_version: String = "1.0"
+var catalog: GmpCatalog
 
 
 func _enter_tree():
@@ -16,7 +18,8 @@ func _enter_tree():
 	gmp_menu = PopupMenu.new()
 	gmp_menu.name = "GMP"
 
-	# 2. Parse gmp.json and populate menu
+	# 2. Load the plugin catalog (bundled or cached gmp.json, whichever is newer) and populate menu
+	catalog = GmpCatalog.new(EditorInterface.get_editor_paths().get_data_dir().path_join("gmp"))
 	_load_plugins_data()
 
 	# 3. Connect the selection signal
@@ -31,8 +34,8 @@ func _enter_tree():
 		push_warning("GMP Addon: Could not find root MenuBar. Falling back to Project > Tools.")
 		add_tool_submenu_item("GMP", gmp_menu)
 
-	# 5. Check for updates to gmp.json remotely
-	_check_and_update_gmp_json()
+	# 5. Check for a newer catalog in the background (at most once a day)
+	_check_for_catalog_update()
 
 
 func _load_plugins_data():
@@ -40,35 +43,16 @@ func _load_plugins_data():
 		gmp_menu.clear()
 	plugins_data.clear()
 
-	# Explicitly target the shared menu directory
-	var json_path = "res://addons/GMPShared/menu/gmp.json"
-
-	if not FileAccess.file_exists(json_path):
-		push_error("GMP Addon: Could not find gmp.json at " + json_path)
-		return
-
-	var file = FileAccess.open(json_path, FileAccess.READ)
-	var json = JSON.new()
-	var err = json.parse(file.get_as_text())
-
-	if err != OK:
-		push_error("GMP Addon: Failed to parse gmp.json. Error at line " + str(json.get_error_line()))
-		return
-
-	var data = json.get_data()
-	if not typeof(data) == TYPE_DICTIONARY:
-		push_error("GMP Addon: gmp.json root is not a dictionary.")
-		return
-
-	if data.has("version"):
-		local_json_version = str(data["version"])
+	var data: Dictionary = catalog.load_catalog()
 
 	var item_id = 0
 	for key in data:
-		if key == "version":
+		if key == GmpCatalog.VERSION_KEY:
 			continue
 
 		var plugin_info = data[key]
+		if typeof(plugin_info) != TYPE_DICTIONARY:
+			continue
 		var plugin_name = plugin_info.get("name", "Unnamed Plugin")
 
 		# Add to menu and store data for window mapping
@@ -77,53 +61,26 @@ func _load_plugins_data():
 		item_id += 1
 
 
-func _check_and_update_gmp_json():
+func _check_for_catalog_update():
+	var now := int(Time.get_unix_time_from_system())
+	if not catalog.is_fetch_due(now):
+		return
+
 	var json_http = HTTPRequest.new()
 	add_child(json_http)
 
-	# Download directly to a temporary file first
-	var temp_path = "user://temp_gmp.json"
-	json_http.download_file = temp_path
-
 	json_http.request_completed.connect(
 		func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
-			if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
-				var file = FileAccess.open(temp_path, FileAccess.READ)
-				if file:
-					var json = JSON.new()
-					if json.parse(file.get_as_text()) == OK:
-						var remote_data = json.get_data()
-						if typeof(remote_data) == TYPE_DICTIONARY and remote_data.has("version"):
-							var remote_ver = str(remote_data["version"])
-							file.close()  # Always close before doing file-system operations
-
-							# Compare remote version to local version
-							if GmpPluginWindow._compare_versions(remote_ver, local_json_version) > 0:
-								var target_path = "res://addons/GMPShared/menu/gmp.json"
-
-								# Replace at the file level
-								if FileAccess.file_exists(target_path):
-									DirAccess.remove_absolute(target_path)
-
-								var err = DirAccess.copy_absolute(temp_path, target_path)
-
-								if err == OK:
-									# Force the editor to acknowledge the replaced file
-									EditorInterface.get_resource_filesystem().scan()
-
-									# Re-populate UI layout with updated contents
-									_load_plugins_data()
-								else:
-									push_error("GMP Addon: Failed to copy updated gmp.json to res://")
-
-			# Clean up the temporary file and HTTP node
-			if FileAccess.file_exists(temp_path):
-				DirAccess.remove_absolute(temp_path)
-
+			# The downloaded catalog is cached outside the project; the project's files are never changed
+			if catalog.handle_response(now, result, response_code, headers, body):
+				_load_plugins_data()
 			json_http.queue_free()
 	)
 
-	json_http.request("https://raw.githubusercontent.com/godot-mobile-plugins/gmp-menu/refs/heads/main/src/gmp.json")
+	var err = json_http.request(GmpCatalog.CATALOG_URL, catalog.get_request_headers())
+	if err != OK:
+		push_warning("GMP Addon: Could not check for a newer plugin catalog (error %d)." % err)
+		json_http.queue_free()
 
 
 func _exit_tree():
