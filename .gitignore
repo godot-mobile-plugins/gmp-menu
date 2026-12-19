@@ -3,3 +3,6 @@
 #
 
 *.zip
+
+# Release archives built by script/build.sh
+release/
