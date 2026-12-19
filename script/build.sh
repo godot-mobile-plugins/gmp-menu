@@ -1,0 +1,151 @@
+#!/bin/bash
+#
+# © 2026-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
+#
+# Builds the GMP Menu release archive release/GmpMenu-v<version>.zip from src/.
+# The archive keeps the layout plugins expect: res/addons/GMPShared/menu/...
+
+set -euo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ROOT_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
+SRC_DIR="$ROOT_DIR/src"
+CONFIG_FILE="$ROOT_DIR/config/plugin.properties"
+RELEASE_DIR="$ROOT_DIR/release"
+ARCHIVE_PREFIX="res/addons/GMPShared/menu"
+REQUIRED_FILES=("plugin.cfg" "GmpMenu.gd" "gmp.json")
+
+do_clean=false
+do_print_version=false
+
+
+function display_help()
+{
+	echo
+	echo "Builds the GMP Menu release archive release/GmpMenu-v<version>.zip from src/."
+	echo
+	echo "Syntax:"
+	echo "	$0 [-c|h|p]"
+	echo
+	echo "Options:"
+	echo "	c	remove existing release archives before building"
+	echo "	h	display usage information"
+	echo "	p	print the plugin version from config/plugin.properties and exit"
+	echo
+}
+
+
+function fail()
+{
+	echo "Error: $*" >&2
+	exit 1
+}
+
+
+function read_plugin_version()
+{
+	[[ -f "$CONFIG_FILE" ]] || fail "'$CONFIG_FILE' not found."
+
+	local __version
+	__version=$(grep '^pluginVersion=' "$CONFIG_FILE" | head -n 1 | cut -d'=' -f2- | tr -d '\r[:space:]')
+	[[ -n "$__version" ]] || fail "pluginVersion is not set in '$CONFIG_FILE'."
+	[[ "$__version" =~ ^[0-9]+(\.[0-9]+)*$ ]] || fail "pluginVersion '$__version' is not a version number like 1.1."
+
+	echo "$__version"
+}
+
+
+function validate_sources()
+{
+	[[ -d "$SRC_DIR" ]] || fail "'$SRC_DIR' directory not found."
+
+	local __file
+	for __file in "${REQUIRED_FILES[@]}"; do
+		[[ -f "$SRC_DIR/$__file" ]] || fail "'src/$__file' is missing."
+	done
+
+	python3 -c 'import json, sys
+catalog = json.load(open(sys.argv[1], encoding="utf-8"))
+if not isinstance(catalog, dict) or "version" not in catalog or len(catalog) < 2:
+	sys.exit("gmp.json must be an object with a version and at least one plugin")' "$SRC_DIR/gmp.json" \
+		|| fail "'src/gmp.json' is not a valid catalog."
+}
+
+
+function build_archive()
+{
+	local __version=$1
+	local __archive="$RELEASE_DIR/GmpMenu-v$__version.zip"
+	local __stage
+	__stage=$(mktemp -d)
+	# shellcheck disable=SC2064  # expand now: the variable is local
+	trap "rm -rf '$__stage'" EXIT
+
+	mkdir -p "$__stage/$ARCHIVE_PREFIX"
+	cp -R "$SRC_DIR/." "$__stage/$ARCHIVE_PREFIX/"
+
+	# Fill in the version; perl behaves the same on macOS and Linux, unlike sed -i
+	find "$__stage/$ARCHIVE_PREFIX" -type f -exec perl -pi -e "s/\\@version\\@/$__version/g" {} +
+	if grep -rq '@version@' "$__stage/$ARCHIVE_PREFIX"; then
+		fail "'@version@' was not replaced in every file."
+	fi
+
+	mkdir -p "$RELEASE_DIR"
+	rm -f "$__archive"
+	(cd "$__stage" && zip -q -r -X "$__archive" res)
+
+	verify_archive "$__archive"
+	echo "Created $__archive (version $__version)"
+}
+
+
+function verify_archive()
+{
+	local __archive=$1
+	local __listing
+	__listing=$(unzip -Z1 "$__archive")
+
+	local __file
+	for __file in "${REQUIRED_FILES[@]}"; do
+		grep -qx "$ARCHIVE_PREFIX/$__file" <<< "$__listing" || fail "'$ARCHIVE_PREFIX/$__file' is missing from the archive."
+	done
+
+	# Only the menu folder and its parent folders may be in the archive
+	if grep -Ev "^(res/|res/addons/|res/addons/GMPShared/)\$|^$ARCHIVE_PREFIX/" <<< "$__listing"; then
+		fail "the archive contains files outside '$ARCHIVE_PREFIX/'."
+	fi
+}
+
+
+while getopts "chp" option; do
+	case $option in
+		c)
+			do_clean=true
+			;;
+		h)
+			display_help
+			exit 0
+			;;
+		p)
+			do_print_version=true
+			;;
+		*)
+			display_help
+			exit 1
+			;;
+	esac
+done
+
+plugin_version=$(read_plugin_version)
+
+if [[ "$do_print_version" == true ]]; then
+	echo "$plugin_version"
+	exit 0
+fi
+
+if [[ "$do_clean" == true ]]; then
+	rm -rf "$RELEASE_DIR"
+fi
+
+validate_sources
+build_archive "$plugin_version"

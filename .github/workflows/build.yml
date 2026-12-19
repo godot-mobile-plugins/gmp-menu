@@ -1,0 +1,37 @@
+#
+# © 2026-present Godot Mobile Plugins (https://github.com/godot-mobile-plugins)
+#
+name: Build
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build archive
+    runs-on: ubuntu-latest
+    steps:
+      # -- Checkout ------------------------------------------------------------
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # -- Check scripts -------------------------------------------------------
+      - name: Run ShellCheck
+        run: find script -name "*.sh" -print0 | xargs -0 shellcheck
+
+      # -- Build archive -------------------------------------------------------
+      - name: Build archive
+        run: ./script/build.sh -c
+
+      # -- Upload archive ------------------------------------------------------
+      - name: Upload archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: gmp-menu-archive
+          path: release/GmpMenu-v*.zip
+          if-no-files-found: error

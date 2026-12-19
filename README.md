@@ -25,3 +25,32 @@ A Godot addon that facilitates management of Godot Mobile Plugins.
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-share/main/addon/src/main/icon.png" width="20"> | [Share](https://github.com/godot-mobile-plugins/godot-share) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-share/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-share?style=plastic&label=%20" /></a> |
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-vision/main/addon/src/main/icon.png" width="20"> | [Vision](https://github.com/godot-mobile-plugins/godot-vision) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-vision/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-vision?style=plastic&label=%20" /></a> |
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> | [Plugin Template](https://github.com/godot-mobile-plugins/godot-plugin-template) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-plugin-template/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-plugin-template?style=plastic&label=%20" /></a> |
+
+## Building
+
+`script/build.sh` builds the release archive `release/GmpMenu-v<version>.zip` from `src/`. The version comes from `pluginVersion` in `config/plugin.properties` and replaces `@version@` in the source files. The archive puts the menu under `res/addons/GMPShared/menu/`, the layout plugins download and install.
+
+```bash
+./script/build.sh -c    # remove old archives, then build
+./script/build.sh -p    # print the version that would be built
+```
+
+The build fails if `plugin.cfg`, `GmpMenu.gd` or a valid `gmp.json` is missing. The **Build** workflow runs ShellCheck and the build on every pull request and push to `main`, and uploads the archive as an artifact.
+
+## Releasing
+
+1. Set `pluginVersion` in `config/plugin.properties` to the new version, for example `1.1`.
+2. Close the milestone with the same name (`1.1`). The **Draft Release on Milestone Close** workflow then:
+   - fails if `pluginVersion` doesn't match the milestone title,
+   - builds `GmpMenu-v1.1.zip`,
+   - creates a draft release `v1.1` titled "GMP Menu v1.1", with the archive attached and the milestone's closed issues as release notes.
+3. Review the draft on GitHub, edit the notes if needed, and publish it.
+
+To release without closing a milestone, run the workflow manually from the Actions tab and enter the version. To create the draft from your machine with the GitHub CLI (`gh`):
+
+```bash
+./script/release.sh -n          # dry run: build and show the release notes
+./script/release.sh -e 1.1      # check the version, then create the draft release
+```
+
+Plugins built from [godot-plugin-template](https://github.com/godot-mobile-plugins/godot-plugin-template) bundle the release set by `gmpMenuVersion` in their `common/config/build.properties`. After publishing, update `gmpMenuVersion` there to ship the new menu.
