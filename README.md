@@ -26,6 +26,14 @@ A Godot addon that facilitates management of Godot Mobile Plugins.
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-vision/main/addon/src/main/icon.png" width="20"> | [Vision](https://github.com/godot-mobile-plugins/godot-vision) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-vision/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-vision?style=plastic&label=%20" /></a> |
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> | [Plugin Template](https://github.com/godot-mobile-plugins/godot-plugin-template) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-plugin-template/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-plugin-template?style=plastic&label=%20" /></a> |
 
+## Plugin catalog
+
+The menu lists the plugins in `gmp.json`, the plugin catalog:
+
+- Every release bundles a copy in `addons/GMPShared/menu/gmp.json`. The menu never changes it, so it doesn't show up as a modified file in your project.
+- At most once a day, the menu checks for a newer catalog in the background and caches it in the Godot editor's data folder (`gmp/gmp.json`), shared by all your projects. If the catalog hasn't changed, nothing is downloaded.
+- The menu shows whichever of the two catalogs has the higher `version`. Without a network connection, it uses the bundled copy.
+
 ## Building
 
 `script/build.sh` builds the release archive `release/GmpMenu-v<version>.zip` from `src/`. The version comes from `pluginVersion` in `config/plugin.properties` and replaces `@version@` in the source files. The archive puts the menu under `res/addons/GMPShared/menu/`, the layout plugins download and install.
