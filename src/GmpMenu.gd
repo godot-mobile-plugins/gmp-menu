@@ -342,8 +342,8 @@ class GmpPluginVersion:
 	const VERSION_PROPERTY := &"version"
 	const MIN_GODOT_PROPERTY := &"min_godot"
 	const MAX_GODOT_PROPERTY := &"max_godot"
-	const ANDROID_PROPERTY := &"ios"
-	const IOS_PROPERTY := &"android"
+	const ANDROID_PROPERTY := &"android"
+	const IOS_PROPERTY := &"ios"
 	const MULTI_PROPERTY := &"multi"
 
 	var version_data: Dictionary
