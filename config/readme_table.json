@@ -1,0 +1,14 @@
+{
+	"titles": {
+		"admob": "Admob",
+		"oauth2": "OAuth 2.0"
+	},
+	"extra_rows": [
+		{
+			"title": "Plugin Template",
+			"repository": "https://github.com/godot-mobile-plugins/godot-plugin-template",
+			"android": true,
+			"ios": true
+		}
+	]
+}
