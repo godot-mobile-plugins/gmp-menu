@@ -11,6 +11,7 @@ A Godot addon that facilitates management of Godot Mobile Plugins.
 
 ## Godot Mobile Plugins
 
+<!-- PLUGIN-TABLE-START -->
 | ✦ | Plugin | Android | iOS | Stars |
 | :--- | :--- | :---: | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/godot-sdk-integrations/godot-admob/main/addon/src/main/icon.png" width="20"> | [Admob](https://github.com/godot-sdk-integrations/godot-admob) | ✅ | ✅ | <a href="https://github.com/godot-sdk-integrations/godot-admob/stargazers"><img src="https://img.shields.io/github/stars/godot-sdk-integrations/godot-admob?style=plastic&label=%20" /></a> |
@@ -25,6 +26,7 @@ A Godot addon that facilitates management of Godot Mobile Plugins.
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-share/main/addon/src/main/icon.png" width="20"> | [Share](https://github.com/godot-mobile-plugins/godot-share) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-share/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-share?style=plastic&label=%20" /></a> |
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-vision/main/addon/src/main/icon.png" width="20"> | [Vision](https://github.com/godot-mobile-plugins/godot-vision) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-vision/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-vision?style=plastic&label=%20" /></a> |
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> | [Plugin Template](https://github.com/godot-mobile-plugins/godot-plugin-template) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-plugin-template/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-plugin-template?style=plastic&label=%20" /></a> |
+<!-- PLUGIN-TABLE-END -->
 
 ## Updates
 
@@ -54,6 +56,33 @@ Plugin keys must be `lower_snake_case`, and every version needs `version`, `min_
 ```bash
 python3 script/build_catalog.py --check
 ```
+
+### Updates from plugin releases
+
+Every day, the **Update Catalog** workflow runs `script/update_catalog.py`, which reads each plugin's GitHub releases and rebuilds its `versions` in `src/gmp.json` and the plugin table in this README. If anything changed, the workflow opens a pull request (or updates its open one) on the `automation/update-catalog` branch. Merging it publishes the catalog as above. You can also start the workflow from the Actions tab, or run the script locally (it uses `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`):
+
+```bash
+python3 script/update_catalog.py --dry-run
+```
+
+Only published releases count; drafts and prereleases are skipped. For each release, the script uses:
+
+1. its `gmp-release.json` asset, if it has one:
+
+   ```json
+   {"version": "6.1", "min_godot": "4.8", "ios": true, "android": true, "multi": true}
+   ```
+
+   `version` must match the release tag without its `v`. `max_godot` is optional.
+2. otherwise, the release's existing entry in `src/gmp.json`, with its platform flags taken from the release's `<Directory>-Android-v<version>.zip`, `-iOS-` and `-Multi-` archives.
+
+A release newer than the plugin's newest entry that has neither is reported in the workflow log and pull request: add it to `src/gmp.json` by hand. Only the newest release for each `min_godot` is listed. Every entry except the newest gets a `max_godot`, unless it has one: the latest stable Godot release below the next entry's `min_godot`, such as `4.7.2`. When the plugins change, the script raises the catalog `version`.
+
+Plugin names, directories, descriptions, authors, repositories and sponsorship links stay hand-written in `src/gmp.json`. The table's titles, where they differ from the plugin name without " Plugin", and its extra rows, such as Plugin Template, are in `config/readme_table.json`. Don't edit the table between the `PLUGIN-TABLE` markers by hand; the script replaces it.
+
+The workflow needs **Allow GitHub Actions to create and approve pull requests** turned on in the repository's *Settings › Actions › General*. Pull requests opened by the workflow don't start other workflows, so close and reopen one to run its checks.
+
+### Catalog format
 
 Keep `src/gmp.json` in its current format: GMP Menu 1.0 downloads this file directly from `main` and would treat a `schema` key as a plugin. Raise its `version` (for example `1.3` to `1.4`) when you want 1.0 menus to pick up a change. Menus ignore published catalogs whose `schema` is higher than they support, so a format change needs a new `schema` number and a menu release that reads it.
 
