@@ -6,11 +6,16 @@
 extends EditorPlugin
 
 const GmpCatalog := preload("GmpCatalog.gd")
+const GmpMenuUpdate := preload("GmpMenuUpdate.gd")
+
+const MENU_UPDATE_ITEM_ID := 1_000_000
+const MENU_UPDATE_DOWNLOAD_PATH := "user://gmp_menu_update.zip"
 
 var gmp_menu: PopupMenu
 var plugins_data: Dictionary = {}
 var gmp_window: GmpPluginWindow
 var catalog: GmpCatalog
+var menu_update: GmpMenuUpdate
 
 
 func _enter_tree():
@@ -19,7 +24,9 @@ func _enter_tree():
 	gmp_menu.name = "GMP"
 
 	# 2. Load the plugin catalog (bundled or cached gmp.json, whichever is newer) and populate menu
-	catalog = GmpCatalog.new(EditorInterface.get_editor_paths().get_data_dir().path_join("gmp"))
+	var cache_dir: String = EditorInterface.get_editor_paths().get_data_dir().path_join("gmp")
+	catalog = GmpCatalog.new(cache_dir)
+	menu_update = GmpMenuUpdate.new(cache_dir)
 	_load_plugins_data()
 
 	# 3. Connect the selection signal
@@ -34,8 +41,9 @@ func _enter_tree():
 		push_warning("GMP Addon: Could not find root MenuBar. Falling back to Project > Tools.")
 		add_tool_submenu_item("GMP", gmp_menu)
 
-	# 5. Check for a newer catalog in the background (at most once a day)
+	# 5. Check for a newer catalog and a newer GMP Menu release in the background (at most once a day)
 	_check_for_catalog_update()
+	_check_for_menu_update()
 
 
 func _load_plugins_data():
@@ -60,6 +68,8 @@ func _load_plugins_data():
 		plugins_data[item_id] = plugin_info
 		item_id += 1
 
+	_add_menu_update_item()
+
 
 func _check_for_catalog_update():
 	var now := int(Time.get_unix_time_from_system())
@@ -83,6 +93,109 @@ func _check_for_catalog_update():
 		json_http.queue_free()
 
 
+func _check_for_menu_update():
+	var now := int(Time.get_unix_time_from_system())
+	if not menu_update.is_fetch_due(now):
+		return
+
+	var info_http = HTTPRequest.new()
+	add_child(info_http)
+
+	info_http.request_completed.connect(
+		func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
+			if menu_update.handle_response(now, result, response_code, headers, body):
+				_load_plugins_data()
+			info_http.queue_free()
+	)
+
+	var err = info_http.request(GmpMenuUpdate.LATEST_RELEASE_INFO_URL, menu_update.get_request_headers())
+	if err != OK:
+		push_warning("GMP Addon: Could not check for a newer GMP Menu (error %d)." % err)
+		info_http.queue_free()
+
+
+func _get_available_menu_update() -> String:
+	var installed := GmpMenuUpdate.get_installed_version()
+	if installed.is_empty():
+		return ""
+	return menu_update.get_available_update(installed, GmpMenuUpdate.get_editor_version())
+
+
+func _add_menu_update_item():
+	var update_version := _get_available_menu_update()
+	if update_version.is_empty():
+		return
+	gmp_menu.add_separator()
+	gmp_menu.add_item("Update GMP Menu to v%s" % update_version, MENU_UPDATE_ITEM_ID)
+
+
+func _confirm_menu_update():
+	var update_version := _get_available_menu_update()
+	if update_version.is_empty():
+		return
+
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Update GMP Menu"
+	dialog.dialog_text = (
+		"Update GMP Menu from v%s to v%s?\n\nThe editor needs to be restarted afterwards."
+		% [GmpMenuUpdate.get_installed_version(), update_version]
+	)
+	dialog.ok_button_text = "Update"
+	dialog.confirmed.connect(func(): _download_menu_update(update_version))
+	dialog.visibility_changed.connect(
+		func():
+			if not dialog.visible:
+				dialog.queue_free()
+	)
+	EditorInterface.get_base_control().add_child(dialog)
+	dialog.popup_centered()
+
+
+func _download_menu_update(a_version: String):
+	var download_http = HTTPRequest.new()
+	download_http.download_file = MENU_UPDATE_DOWNLOAD_PATH
+	add_child(download_http)
+
+	download_http.request_completed.connect(
+		func(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray):
+			download_http.queue_free()
+			if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+				_show_message(
+					"GMP Menu update failed",
+					"Could not download GMP Menu v%s (response code %d)." % [a_version, response_code]
+				)
+				return
+
+			var err := GmpMenuUpdate.install_archive(MENU_UPDATE_DOWNLOAD_PATH)
+			DirAccess.remove_absolute(MENU_UPDATE_DOWNLOAD_PATH)
+			if err != OK:
+				_show_message("GMP Menu update failed", "Could not install GMP Menu v%s (error %d)." % [a_version, err])
+				return
+
+			EditorInterface.get_resource_filesystem().scan()
+			_load_plugins_data()
+			_show_message("GMP Menu updated", "GMP Menu was updated to v%s. Restart the editor to use it." % a_version)
+	)
+
+	var err = download_http.request(GmpMenuUpdate.get_archive_url(a_version))
+	if err != OK:
+		download_http.queue_free()
+		_show_message("GMP Menu update failed", "Could not start the download (error %d)." % err)
+
+
+func _show_message(a_title: String, a_text: String):
+	var dialog := AcceptDialog.new()
+	dialog.title = a_title
+	dialog.dialog_text = a_text
+	dialog.visibility_changed.connect(
+		func():
+			if not dialog.visible:
+				dialog.queue_free()
+	)
+	EditorInterface.get_base_control().add_child(dialog)
+	dialog.popup_centered()
+
+
 func _exit_tree():
 	# 1. Remove the menu safely
 	if gmp_menu:
@@ -96,7 +209,9 @@ func _exit_tree():
 
 
 func _on_menu_item_pressed(id: int):
-	if plugins_data.has(id):
+	if id == MENU_UPDATE_ITEM_ID:
+		_confirm_menu_update()
+	elif plugins_data.has(id):
 		_open_sub_window(GmpPluginData.new(plugins_data[id]))
 
 
@@ -173,10 +288,14 @@ func _open_sub_window(plugin_data: GmpPluginData):
 			var reader = ZIPReader.new()
 			var err = reader.open("user://gmp_download.zip")
 			if err == OK:
+				# Don't let a plugin's bundled GMP Menu replace a newer installed one
+				var install_menu := GmpMenuUpdate.should_install_archive_menu(reader)
 				for file_path in reader.get_files():
 					# Ignore the root directory in the archive
 					var slash_idx = file_path.find("/")
 					if slash_idx == -1 or slash_idx == file_path.length() - 1:
+						continue
+					if not install_menu and file_path.begins_with(GmpMenuUpdate.ARCHIVE_MENU_PREFIX):
 						continue
 
 					var stripped_path = file_path.substr(slash_idx + 1)
@@ -770,91 +889,6 @@ class GmpPluginWindow:
 		gmp_menu_label.size_flags_horizontal = Control.SIZE_SHRINK_END
 		footer_hbox.add_child(gmp_menu_label)
 
-		# --- PLUGIN UPGRADE LOGIC ---
-		var menu_update_request = HTTPRequest.new()
-		self.add_child(menu_update_request)
-		menu_update_request.request_completed.connect(
-			func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
-				if result == HTTPRequest.RESULT_SUCCESS and response_code == 200:
-					var prop_text = body.get_string_from_utf8()
-					var remote_version = _parse_property(prop_text, "pluginVersion")
-
-					if not remote_version.is_empty() and _compare_versions(remote_version, gmp_menu_version) > 0:
-						var upgrade_btn = Button.new()
-						upgrade_btn.text = "Upgrade"
-						upgrade_btn.add_theme_color_override("font_color", Color.GREEN)
-						footer_hbox.add_child(upgrade_btn)
-
-						upgrade_btn.pressed.connect(
-							func():
-								upgrade_btn.disabled = true
-								upgrade_btn.text = "Upgrading..."
-
-								var menu_download_request = HTTPRequest.new()
-								self.add_child(menu_download_request)
-
-								var dl_url = (
-									"https://github.com/godot-mobile-plugins/gmp-menu/releases/download/v%s/"
-									+ "GmpMenu-v%s.zip" % [remote_version, remote_version]
-								)
-								menu_download_request.download_file = "user://gmp_menu_upgrade.zip"
-
-								menu_download_request.request_completed.connect(
-									func(
-										dl_result: int,
-										dl_code: int,
-										dl_headers: PackedStringArray,
-										dl_body: PackedByteArray
-									):
-										if dl_result == HTTPRequest.RESULT_SUCCESS and dl_code in [200, 301, 302, 303]:
-											var reader = ZIPReader.new()
-											var zip_err = reader.open("user://gmp_menu_upgrade.zip")
-											if zip_err == OK:
-												for file_path in reader.get_files():
-													var slash_idx = file_path.find("/")
-													if slash_idx == -1 or slash_idx == file_path.length() - 1:
-														continue
-
-													var stripped_path = file_path.substr(slash_idx + 1)
-													var target_path = "res://" + stripped_path
-
-													if stripped_path.ends_with("/"):
-														DirAccess.make_dir_recursive_absolute(target_path)
-													else:
-														var base_dir = target_path.get_base_dir()
-														if not DirAccess.dir_exists_absolute(base_dir):
-															DirAccess.make_dir_recursive_absolute(base_dir)
-
-														var content = reader.read_file(file_path)
-														var fa = FileAccess.open(target_path, FileAccess.WRITE)
-														if fa:
-															fa.store_buffer(content)
-															fa.close()
-												reader.close()
-												EditorInterface.get_resource_filesystem().scan()
-												upgrade_btn.text = "Restart Editor"
-											else:
-												upgrade_btn.text = "Extract Failed"
-												upgrade_btn.disabled = false
-										else:
-											upgrade_btn.text = "Download Failed"
-											upgrade_btn.disabled = false
-										menu_download_request.queue_free()
-								)
-								menu_download_request.request(dl_url)
-						)
-				menu_update_request.queue_free()
-		)
-		ready.connect(
-			func():
-				menu_update_request.request(
-					(
-						"https://raw.githubusercontent.com/godot-mobile-plugins/gmp-menu/refs/heads/main/config/"
-						+ "plugin.properties"
-					)
-				)
-		)
-
 	func get_selected_version() -> GmpPluginVersion:
 		return plugin_info.get_version(version_dropdown.selected)
 
@@ -897,19 +931,6 @@ class GmpPluginWindow:
 				return 1
 
 		return 0
-
-	static func _parse_property(text: String, key: String) -> String:
-		var lines = text.split("\n")
-		for line in lines:
-			var trimmed = line.strip_edges()
-			if trimmed.begins_with("#") or trimmed.begins_with(";"):
-				continue
-			var eq_idx = trimmed.find("=")
-			if eq_idx != -1:
-				var k = trimmed.substr(0, eq_idx).strip_edges()
-				if k == key:
-					return trimmed.substr(eq_idx + 1).strip_edges()
-		return ""
 
 	static func _markdown_to_bbcode(md: String) -> String:
 		var bbcode = md

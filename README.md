@@ -26,6 +26,13 @@ A Godot addon that facilitates management of Godot Mobile Plugins.
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-vision/main/addon/src/main/icon.png" width="20"> | [Vision](https://github.com/godot-mobile-plugins/godot-vision) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-vision/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-vision?style=plastic&label=%20" /></a> |
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> | [Plugin Template](https://github.com/godot-mobile-plugins/godot-plugin-template) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-plugin-template/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-plugin-template?style=plastic&label=%20" /></a> |
 
+## Updates
+
+Every GMP plugin bundles the menu, so installing an older plugin release could replace a newer menu with an older one. To prevent that:
+
+- When the menu installs a plugin, it skips the plugin's bundled menu unless it's newer than the installed one.
+- Once a day, the menu checks the latest gmp-menu release. If it's newer and supports your Godot version, the GMP menu shows **Update GMP Menu to vX.Y**. Choose it to download and install the update, then restart the editor.
+
 ## Plugin catalog
 
 The menu lists the plugins in `gmp.json`, the plugin catalog:
@@ -67,7 +74,7 @@ The build fails if `plugin.cfg`, `GmpMenu.gd` or a valid `gmp.json` is missing. 
 2. Close the milestone with the same name (`1.1`). The **Draft Release on Milestone Close** workflow then:
    - fails if `pluginVersion` doesn't match the milestone title,
    - builds `GmpMenu-v1.1.zip`,
-   - creates a draft release `v1.1` titled "GMP Menu v1.1", with the archive attached and the milestone's closed issues as release notes.
+   - creates a draft release `v1.1` titled "GMP Menu v1.1", with the archive and `GmpMenu.json` attached and the milestone's closed issues as release notes. `GmpMenu.json` gives the version and the minimum Godot version (`minGodotVersion` in `config/plugin.properties`); installed menus read it from the latest release to offer updates.
 3. Review the draft on GitHub, edit the notes if needed, and publish it.
 
 To release without closing a milestone, run the workflow manually from the Actions tab and enter the version. To create the draft from your machine with the GitHub CLI (`gh`):

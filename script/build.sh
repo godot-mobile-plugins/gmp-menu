@@ -4,6 +4,8 @@
 #
 # Builds the GMP Menu release archive release/GmpMenu-v<version>.zip from src/.
 # The archive keeps the layout plugins expect: res/addons/GMPShared/menu/...
+# Also writes release/GmpMenu.json ({"version", "min_godot"}), which menus read from the latest
+# release to find updates.
 
 set -euo pipefail
 
@@ -42,14 +44,15 @@ function fail()
 }
 
 
-function read_plugin_version()
+function read_version_property()
 {
+	local __name=$1
 	[[ -f "$CONFIG_FILE" ]] || fail "'$CONFIG_FILE' not found."
 
 	local __version
-	__version=$(grep '^pluginVersion=' "$CONFIG_FILE" | head -n 1 | cut -d'=' -f2- | tr -d '\r[:space:]')
-	[[ -n "$__version" ]] || fail "pluginVersion is not set in '$CONFIG_FILE'."
-	[[ "$__version" =~ ^[0-9]+(\.[0-9]+)*$ ]] || fail "pluginVersion '$__version' is not a version number like 1.1."
+	__version=$(grep "^$__name=" "$CONFIG_FILE" | head -n 1 | cut -d'=' -f2- | tr -d '\r[:space:]')
+	[[ -n "$__version" ]] || fail "$__name is not set in '$CONFIG_FILE'."
+	[[ "$__version" =~ ^[0-9]+(\.[0-9]+)*$ ]] || fail "$__name '$__version' is not a version number like 1.1."
 
 	echo "$__version"
 }
@@ -101,6 +104,17 @@ function build_archive()
 }
 
 
+function write_release_info()
+{
+	local __version=$1
+	local __min_godot=$2
+	local __info="$RELEASE_DIR/GmpMenu.json"
+
+	printf '{\n\t"version": "%s",\n\t"min_godot": "%s"\n}\n' "$__version" "$__min_godot" > "$__info"
+	echo "Created $__info (min Godot $__min_godot)"
+}
+
+
 function verify_archive()
 {
 	local __archive=$1
@@ -138,7 +152,8 @@ while getopts "chp" option; do
 	esac
 done
 
-plugin_version=$(read_plugin_version)
+plugin_version=$(read_version_property pluginVersion)
+min_godot_version=$(read_version_property minGodotVersion)
 
 if [[ "$do_print_version" == true ]]; then
 	echo "$plugin_version"
@@ -151,3 +166,4 @@ fi
 
 validate_sources
 build_archive "$plugin_version"
+write_release_info "$plugin_version" "$min_godot_version"

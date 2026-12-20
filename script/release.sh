@@ -130,16 +130,19 @@ $(milestone_issue_lines "$plugin_version")"
 
 if [[ "$do_dry_run" == true ]]; then
 	echo
-	echo "Dry run: would create draft release '$tag_name' titled 'GMP Menu $tag_name' with $archive"
+	echo "Dry run: would create draft release '$tag_name' titled 'GMP Menu $tag_name' with $archive" \
+		"and $RELEASE_DIR/GmpMenu.json"
 	echo "---"
 	echo "$notes"
 	exit 0
 fi
 
+# GmpMenu.json lets installed menus find this release and check its minimum Godot version
 gh release create "$tag_name" \
 	--draft \
 	--title "GMP Menu $tag_name" \
 	--notes "$notes" \
-	"$archive"
+	"$archive" \
+	"$RELEASE_DIR/GmpMenu.json"
 
 echo "Created draft release '$tag_name'."
