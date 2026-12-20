@@ -64,10 +64,7 @@ function validate_sources()
 		[[ -f "$SRC_DIR/$__file" ]] || fail "'src/$__file' is missing."
 	done
 
-	python3 -c 'import json, sys
-catalog = json.load(open(sys.argv[1], encoding="utf-8"))
-if not isinstance(catalog, dict) or "version" not in catalog or len(catalog) < 2:
-	sys.exit("gmp.json must be an object with a version and at least one plugin")' "$SRC_DIR/gmp.json" \
+	python3 "$SCRIPT_DIR/build_catalog.py" --check --source "$SRC_DIR/gmp.json" > /dev/null \
 		|| fail "'src/gmp.json' is not a valid catalog."
 }
 
@@ -83,6 +80,11 @@ function build_archive()
 
 	mkdir -p "$__stage/$ARCHIVE_PREFIX"
 	cp -R "$SRC_DIR/." "$__stage/$ARCHIVE_PREFIX/"
+
+	# Bundle the published form of the catalog (with schema and a build-time version)
+	python3 "$SCRIPT_DIR/build_catalog.py" --source "$SRC_DIR/gmp.json" \
+		--output "$__stage/$ARCHIVE_PREFIX/gmp.json" > /dev/null \
+		|| fail "could not build the catalog."
 
 	# Fill in the version; perl behaves the same on macOS and Linux, unlike sed -i
 	find "$__stage/$ARCHIVE_PREFIX" -type f -exec perl -pi -e "s/\\@version\\@/$__version/g" {} +

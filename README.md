@@ -34,6 +34,22 @@ The menu lists the plugins in `gmp.json`, the plugin catalog:
 - At most once a day, the menu checks for a newer catalog in the background and caches it in the Godot editor's data folder (`gmp/gmp.json`), shared by all your projects. If the catalog hasn't changed, nothing is downloaded.
 - The menu shows whichever of the two catalogs has the higher `version`. Without a network connection, it uses the bundled copy.
 
+### Updating the catalog
+
+Edit `src/gmp.json` and merge the change to `main`. The **Publish Catalog** workflow then:
+
+1. validates it with `script/build_catalog.py`,
+2. adds `"schema"` (the catalog format version) and a `"version"` built from the UTC date and time, such as `2026.12.19.120000`, so every published catalog is newer than the last,
+3. uploads it to the `catalog` release, where menus download it: `https://github.com/godot-mobile-plugins/gmp-menu/releases/download/catalog/gmp.json`.
+
+Plugin keys must be `lower_snake_case`, and every version needs `version`, `min_godot` and `android`/`ios`/`multi` flags. Check your changes with:
+
+```bash
+python3 script/build_catalog.py --check
+```
+
+Keep `src/gmp.json` in its current format: GMP Menu 1.0 downloads this file directly from `main` and would treat a `schema` key as a plugin. Raise its `version` (for example `1.3` to `1.4`) when you want 1.0 menus to pick up a change. Menus ignore published catalogs whose `schema` is higher than they support, so a format change needs a new `schema` number and a menu release that reads it.
+
 ## Building
 
 `script/build.sh` builds the release archive `release/GmpMenu-v<version>.zip` from `src/`. The version comes from `pluginVersion` in `config/plugin.properties` and replaces `@version@` in the source files. The archive puts the menu under `res/addons/GMPShared/menu/`, the layout plugins download and install.

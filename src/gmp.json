@@ -297,7 +297,7 @@
 		],
 		"sponsorship_url": "https://github.com/sponsors/cengiz-pz"
 	},
-	"Share": {
+	"share": {
 		"name": "Share Plugin",
 		"directory": "SharePlugin",
 		"description": "A Godot mobile plugin for sharing content in your Godot games. This plugin provides a simple and efficient way to share text, images, and other media directly from your mobile games.",
@@ -338,7 +338,7 @@
 		],
 		"sponsorship_url": "https://github.com/sponsors/cengiz-pz"
 	},
-	"Vision": {
+	"vision": {
 		"name": "Vision Plugin",
 		"directory": "VisionPlugin",
 		"description": "A Godot mobile plugin for integrating computer vision functionality into your Godot games. This plugin provides a simple and efficient way to analyze images and video feeds, enabling advanced gameplay features and interactive experiences.",

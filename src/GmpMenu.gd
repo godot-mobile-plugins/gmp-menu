@@ -47,7 +47,7 @@ func _load_plugins_data():
 
 	var item_id = 0
 	for key in data:
-		if key == GmpCatalog.VERSION_KEY:
+		if GmpCatalog.is_metadata_key(key):
 			continue
 
 		var plugin_info = data[key]

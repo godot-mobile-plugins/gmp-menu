@@ -9,16 +9,22 @@
 #
 # The remote catalog is checked at most once per FETCH_INTERVAL_SECONDS, with the ETag of the last
 # download so that an unchanged catalog isn't downloaded again.
+#
+# Catalogs carry a "schema" (format version). A catalog whose schema is higher than SUPPORTED_SCHEMA
+# needs a newer menu, so it is ignored. Catalogs without a schema use the original format (schema 1).
 
 @tool
 extends RefCounted
 
-const CATALOG_URL := "https://raw.githubusercontent.com/godot-mobile-plugins/gmp-menu/refs/heads/main/src/gmp.json"
+## Published by the gmp-menu "Publish Catalog" workflow whenever the catalog changes
+const CATALOG_URL := "https://github.com/godot-mobile-plugins/gmp-menu/releases/download/catalog/gmp.json"
 const BUNDLED_CATALOG_PATH := "res://addons/GMPShared/menu/gmp.json"
 const CACHE_FILE_NAME := "gmp.json"
 const STATE_FILE_NAME := "catalog_state.cfg"
 const FETCH_INTERVAL_SECONDS := 24 * 60 * 60
 const VERSION_KEY := "version"
+const SCHEMA_KEY := "schema"
+const SUPPORTED_SCHEMA := 1
 
 const STATE_SECTION := "catalog"
 const LAST_CHECK_KEY := "last_check"
@@ -97,7 +103,11 @@ func handle_response(
 	var __text: String = a_body.get_string_from_utf8()
 	var __remote: Dictionary = parse_catalog(__text)
 	if __remote.is_empty():
-		push_warning("GMP Addon: The downloaded plugin catalog is not valid; keeping the current one.")
+		# Don't keep the ETag either, so that a menu that can read this catalog still downloads it
+		if is_newer_schema(_parse_json_object(__text)):
+			push_warning("GMP Addon: The latest plugin catalog needs a newer GMP Menu; keeping the current one.")
+		else:
+			push_warning("GMP Addon: The downloaded plugin catalog is not valid; keeping the current one.")
 		_save_state(__state)
 		return false
 
@@ -117,15 +127,26 @@ func handle_response(
 	return __updated
 
 
-## Parses catalog JSON. Returns an empty Dictionary unless it is an object with a version.
+## Parses catalog JSON. Returns an empty Dictionary unless it is an object with a version and a
+## supported schema.
 static func parse_catalog(a_text: String) -> Dictionary:
-	var __json := JSON.new()
-	if __json.parse(a_text) != OK:
-		return {}
-	var __data: Variant = __json.get_data()
-	if typeof(__data) != TYPE_DICTIONARY or not __data.has(VERSION_KEY):
+	var __data: Dictionary = _parse_json_object(a_text)
+	if not __data.has(VERSION_KEY) or is_newer_schema(__data):
 		return {}
 	return __data
+
+
+## Returns true if [param a_catalog] uses a schema newer than this menu supports.
+static func is_newer_schema(a_catalog: Dictionary) -> bool:
+	var __schema: Variant = a_catalog.get(SCHEMA_KEY, 1)
+	if typeof(__schema) != TYPE_INT and typeof(__schema) != TYPE_FLOAT:
+		return true  # Not a number: not a format this menu knows
+	return int(__schema) > SUPPORTED_SCHEMA
+
+
+## Returns true if [param a_key] is a catalog field rather than a plugin.
+static func is_metadata_key(a_key: String) -> bool:
+	return a_key == VERSION_KEY or a_key == SCHEMA_KEY
 
 
 ## Reads and parses the catalog at [param a_path]. Returns an empty Dictionary if it is missing or invalid.
@@ -159,6 +180,13 @@ static func get_header(a_headers: PackedStringArray, a_name: String) -> String:
 		if __header.to_lower().begins_with(__prefix):
 			return __header.substr(__prefix.length()).strip_edges()
 	return ""
+
+
+static func _parse_json_object(a_text: String) -> Dictionary:
+	var __json := JSON.new()
+	if __json.parse(a_text) != OK or typeof(__json.get_data()) != TYPE_DICTIONARY:
+		return {}
+	return __json.get_data()
 
 
 func _write_cache(a_text: String) -> bool:
