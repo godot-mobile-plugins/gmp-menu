@@ -4,6 +4,7 @@
 #
 # Builds the GMP Menu release archive release/GmpMenu-v<version>.zip from src/.
 # The archive keeps the layout plugins expect: res/addons/GMPShared/menu/...
+# The repository's LICENSE is bundled in the menu folder, as the Godot Asset Store requires.
 # Also writes release/GmpMenu.json ({"version", "min_godot"}), which menus read from the latest
 # release to find updates.
 
@@ -13,9 +14,11 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
 SRC_DIR="$ROOT_DIR/src"
 CONFIG_FILE="$ROOT_DIR/config/plugin.properties"
+LICENSE_FILE="$ROOT_DIR/LICENSE"
 RELEASE_DIR="$ROOT_DIR/release"
 ARCHIVE_PREFIX="res/addons/GMPShared/menu"
 REQUIRED_FILES=("plugin.cfg" "GmpMenu.gd" "gmp.json")
+ARCHIVE_FILES=("${REQUIRED_FILES[@]}" "LICENSE")
 
 do_clean=false
 do_print_version=false
@@ -67,6 +70,8 @@ function validate_sources()
 		[[ -f "$SRC_DIR/$__file" ]] || fail "'src/$__file' is missing."
 	done
 
+	[[ -f "$LICENSE_FILE" ]] || fail "'LICENSE' is missing."
+
 	python3 "$SCRIPT_DIR/build_catalog.py" --check --source "$SRC_DIR/gmp.json" > /dev/null \
 		|| fail "'src/gmp.json' is not a valid catalog."
 }
@@ -83,6 +88,7 @@ function build_archive()
 
 	mkdir -p "$__stage/$ARCHIVE_PREFIX"
 	cp -R "$SRC_DIR/." "$__stage/$ARCHIVE_PREFIX/"
+	cp "$LICENSE_FILE" "$__stage/$ARCHIVE_PREFIX/LICENSE"
 
 	# Bundle the published form of the catalog (with schema and a build-time version)
 	python3 "$SCRIPT_DIR/build_catalog.py" --source "$SRC_DIR/gmp.json" \
@@ -122,7 +128,7 @@ function verify_archive()
 	__listing=$(unzip -Z1 "$__archive")
 
 	local __file
-	for __file in "${REQUIRED_FILES[@]}"; do
+	for __file in "${ARCHIVE_FILES[@]}"; do
 		grep -qx "$ARCHIVE_PREFIX/$__file" <<< "$__listing" || fail "'$ARCHIVE_PREFIX/$__file' is missing from the archive."
 	done
 
