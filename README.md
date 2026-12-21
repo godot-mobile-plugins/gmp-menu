@@ -88,14 +88,14 @@ Keep `src/gmp.json` in its current format: GMP Menu 1.0 downloads this file dire
 
 ## Building
 
-`script/build.sh` builds the release archive `release/GmpMenu-v<version>.zip` from `src/`. The version comes from `pluginVersion` in `config/plugin.properties` and replaces `@version@` in the source files. The archive puts the menu under `res/addons/GMPShared/menu/`, the layout plugins download and install.
+`script/build.sh` builds the release archive `release/GmpMenu-v<version>.zip` from `src/`. The version comes from `pluginVersion` in `config/plugin.properties` and replaces `@version@` in the source files. The archive puts the menu under `res/addons/GMPShared/menu/`, the layout plugins download and install. The repository's `LICENSE` goes in the same folder, since the Godot Asset Store only accepts archives that contain a license file.
 
 ```bash
 ./script/build.sh -c    # remove old archives, then build
 ./script/build.sh -p    # print the version that would be built
 ```
 
-The build fails if `plugin.cfg`, `GmpMenu.gd` or a valid `gmp.json` is missing. The **Build** workflow runs ShellCheck and the build on every pull request and push to `main`, and uploads the archive as an artifact.
+The build fails if `LICENSE`, `plugin.cfg`, `GmpMenu.gd` or a valid `gmp.json` is missing. The **Build** workflow runs ShellCheck and the build on every pull request and push to `main`, and uploads the archive as an artifact.
 
 ## Releasing
 
