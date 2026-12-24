@@ -1,11 +1,11 @@
 {
-	"version": "1.5",
+	"version": "1.6",
 	"admob": {
 		"name": "AdMob Plugin",
 		"directory": "AdmobPlugin",
 		"description": "A Godot mobile plugin for integrating Google AdMob into your Godot games. This plugin allows you to display various types of ads, such as banner ads, interstitial ads, and rewarded video ads, to monetize your mobile games effectively.",
 		"author": "Godot Mobile Plugins (github.com/godot-mobile-plugins)",
-		"repository": "https://github.com/godot-sdk-integrations/godot-admob",
+		"repository": "https://github.com/godot-mobile-plugins/godot-admob",
 		"versions": [
 			{
 				"version": "7.1",
