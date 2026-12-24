@@ -28,6 +28,22 @@ A Godot addon that facilitates management of Godot Mobile Plugins.
 | <img src="https://raw.githubusercontent.com/godot-mobile-plugins/godot-plugin-template/main/addon/src/main/icon.png" width="20"> | [Plugin Template](https://github.com/godot-mobile-plugins/godot-plugin-template) | ✅ | ✅ | <a href="https://github.com/godot-mobile-plugins/godot-plugin-template/stargazers"><img src="https://img.shields.io/github/stars/godot-mobile-plugins/godot-plugin-template?style=plastic&label=%20" /></a> |
 <!-- PLUGIN-TABLE-END -->
 
+## Installation
+
+GMP Menu needs Godot 4.5 or later. Every GMP plugin bundles the menu, so a project that has a GMP plugin may already have it in `addons/GMPShared/menu/`. If so, only enable it as described below.
+
+**Manually**
+1. Download `GmpMenu-v<version>.zip` from the [latest release](https://github.com/godot-mobile-plugins/gmp-menu/releases/latest).
+2. Unzip it. Copy the contents of its `res` folder (an `addons` folder with `GMPShared/menu/` in it) into your project's root directory, merging with any existing `addons` folder.
+3. Enable **GMP Menu** under **Project → Project Settings → Plugins**.
+
+**Via the Godot Asset Store (Godot 4.7 and later)**
+1. Search for `GMP Menu` in the Godot Editor's **Asset Store** tab, select it and click **Download**. You can also download the archive from the [Asset Store page](https://store.godotengine.org/asset/cengiz/gmp-menu) and install it manually.
+2. In the install dialog, keep the install folder pointing to your project's root directory and **Ignore asset root** checked, then click **Install**.
+3. Enable **GMP Menu** under **Project → Project Settings → Plugins**.
+
+Once enabled, a **GMP** menu appears next to the editor's **Help** menu. It lists the GMP plugins: choose one to see its details and the Godot versions each of its releases supports, and to download, install or uninstall it.
+
 ## Updates
 
 Every GMP plugin bundles the menu, so installing an older plugin release could replace a newer menu with an older one. To prevent that:
