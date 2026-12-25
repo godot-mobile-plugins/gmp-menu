@@ -6,3 +6,9 @@
 
 # Release archives built by script/build.sh
 release/
+
+# Python bytecode caches
+__pycache__/
+
+# macOS
+.DS_Store
