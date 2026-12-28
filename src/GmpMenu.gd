@@ -327,6 +327,7 @@ func _open_sub_window(plugin_data: GmpPluginData):
 				gmp_window.uninstall_btn.show()
 			else:
 				gmp_window.install_btn.text = "Extraction Failed"
+				gmp_window.install_btn.disabled = false
 				push_error("GMP Addon: Failed to open downloaded zip archive.")
 	)
 
@@ -842,6 +843,13 @@ class GmpPluginWindow:
 
 			reset_download_ui()
 
+		# A different archive type invalidates the previously downloaded archive.
+		for radio in [android_radio, ios_radio, multi_radio]:
+			radio.toggled.connect(func(pressed: bool):
+				if pressed:
+					reset_download_ui()
+			)
+
 		version_dropdown.item_selected.connect(update_version_display)
 		if versions_array.size() > 0:
 			update_version_display.call(0)
@@ -908,12 +916,16 @@ class GmpPluginWindow:
 			installed_version_label.add_theme_color_override("font_color", a_color)
 
 	func reset_download_ui() -> void:
-		# Reset Download/Install UI on version change
+		# Reset Download/Install UI when the selected archive changes.
+		plugin_archive_request.cancel_request()
+		progress_timer.stop()
 		download_btn.text = "Download Plugin"
 		download_btn.disabled = false
 		progress_bar.hide()
 		progress_bar.value = 0
 		install_btn.hide()
+		install_btn.text = "Install"
+		install_btn.disabled = false
 
 	static func _compare_versions(v1: String, v2: String) -> int:
 		var parts1 = v1.split(".")
