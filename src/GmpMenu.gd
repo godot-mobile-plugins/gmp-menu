@@ -248,9 +248,11 @@ func _open_sub_window(plugin_data: GmpPluginData):
 			if err == OK:
 				gmp_window.download_btn.disabled = true
 				gmp_window.download_btn.text = "Downloading..."
+				gmp_window.uninstall_btn.disabled = true
 				gmp_window.progress_bar.value = 0
 				gmp_window.progress_bar.show()
 				gmp_window.install_btn.hide()
+				gmp_window.install_btn.text = "Install"
 				gmp_window.progress_timer.start()
 			else:
 				push_error("GMP Addon: Failed to start download request.")
@@ -268,6 +270,7 @@ func _open_sub_window(plugin_data: GmpPluginData):
 	gmp_window.plugin_archive_request.request_completed.connect(
 		func(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray):
 			gmp_window.progress_timer.stop()
+			gmp_window.uninstall_btn.disabled = false
 			if result == HTTPRequest.RESULT_SUCCESS and response_code in [200, 301, 302, 303]:
 				gmp_window.progress_bar.value = gmp_window.progress_bar.max_value
 				gmp_window.download_btn.text = "Download Complete"
@@ -328,6 +331,8 @@ func _open_sub_window(plugin_data: GmpPluginData):
 			else:
 				gmp_window.install_btn.text = "Extraction Failed"
 				gmp_window.install_btn.disabled = false
+				gmp_window.download_btn.text = "Download Plugin"
+				gmp_window.download_btn.disabled = false
 				push_error("GMP Addon: Failed to open downloaded zip archive.")
 	)
 
@@ -845,9 +850,11 @@ class GmpPluginWindow:
 
 		# A different archive type invalidates the previously downloaded archive.
 		for radio in [android_radio, ios_radio, multi_radio]:
-			radio.toggled.connect(func(pressed: bool):
-				if pressed:
-					reset_download_ui()
+			radio.toggled.connect(
+				func(pressed: bool):
+					# A repeated click on the selected radio emits toggled(true).
+					if not pressed:
+						reset_download_ui()
 			)
 
 		version_dropdown.item_selected.connect(update_version_display)
@@ -919,6 +926,7 @@ class GmpPluginWindow:
 		# Reset Download/Install UI when the selected archive changes.
 		plugin_archive_request.cancel_request()
 		progress_timer.stop()
+		uninstall_btn.disabled = false
 		download_btn.text = "Download Plugin"
 		download_btn.disabled = false
 		progress_bar.hide()
